@@ -1,0 +1,61 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Validate project
+        run: xcodebuild -project ContinentalSecurityAssistant.xcodeproj -list
+
+      - name: Build unsigned .app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ContinentalSecurityAssistant.xcodeproj \
+            -target ContinentalSecurityAssistant \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tee build.log
+
+      - name: Locate built .app
+        id: find
+        run: |
+          APP=$(find build/Build/Products -name "ContinentalSecurityAssistant.app" -type d | head -1)
+          echo "app=$APP" >> $GITHUB_OUTPUT
+          echo "Found: $APP"
+          ls -la "$APP" || true
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP="${{ steps.find.outputs.app }}"
+          test -d "$APP" || { echo "APP not found at $APP"; ls -R build/Build/Products || true; exit 1; }
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r ContinentalSecurityAssistant.ipa Payload
+          ls -lh ContinentalSecurityAssistant.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-ipa
+          path: ContinentalSecurityAssistant.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
