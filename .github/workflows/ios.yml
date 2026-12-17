@@ -25,7 +25,8 @@ jobs:
             -target ContinentalSecurityAssistant \
             -sdk iphoneos \
             -configuration Release \
-            -derivedDataPath build \
+            SYMROOT="$PWD/build" \
+            OBJROOT="$PWD/build/Intermediates" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -34,7 +35,7 @@ jobs:
       - name: Locate built .app
         id: find
         run: |
-          APP=$(find build/Build/Products -name "ContinentalSecurityAssistant.app" -type d | head -1)
+          APP=$(find build -name "ContinentalSecurityAssistant.app" -type d | head -1)
           echo "app=$APP" >> $GITHUB_OUTPUT
           echo "Found: $APP"
           ls -la "$APP" || true
@@ -43,7 +44,7 @@ jobs:
         run: |
           set -e
           APP="${{ steps.find.outputs.app }}"
-          test -d "$APP" || { echo "APP not found at $APP"; ls -R build/Build/Products || true; exit 1; }
+          test -d "$APP" || { echo "APP not found at $APP"; ls -R build || true; exit 1; }
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -r ContinentalSecurityAssistant.ipa Payload
